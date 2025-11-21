@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>치지직컵 모의 드래프트</title>
+    <style>
+        body {
+            font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+            background-color: #222;
+            color: #eee;
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        h1 { 
+            text-align: center; 
+            margin: 0 0 10px 0; 
+            font-size: 24px; 
+            color: #fff; 
+            flex-shrink: 0;
+        }
+
+        .main-container {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            gap: 10px;
+            overflow: hidden;
+        }
+
+        .row-container {
+            display: flex;
+            gap: 0; 
+            width: 100%;
+        }
+
+        /* --- 1. 선수 대기실 (스크롤 제거 & 크기 고정) --- */
+        .pool-area { 
+            flex: 0 0 auto; 
+            /* 5명 카드가 충분히 들어갈 높이로 고정 (스크롤 X, 울렁임 X) */
+            height: 240px; 
+            display: flex; 
+            flex-direction: column; 
+            margin-bottom: 10px;
+            background-color: transparent; 
+            padding: 0; 
+            border: none; 
+            overflow: hidden; /* 스크롤바 강제 숨김 */
+        }
+        
+        .pool-area.drag-over {
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+        }
+
+        .pool-area .row-container { 
+            gap: 10px; 
+            height: 100%; 
+        }
+        
+        .column-box {
+            flex: 1;
+            background-color: #333;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #444;
+            overflow: hidden;
+        }
+
+        .pool-area .drop-zone {
+            padding: 5px;
+            gap: 5px;
+            /* 스크롤바 제거 */
+            overflow: hidden; 
+            flex: 1;
+        }
+
+        .box-header {
+            padding: 8px;
+            text-align: center;
+            font-weight: bold;
+            color: #fff;
+            background-color: #444;
+            border-bottom: 1px solid #555;
+            flex-shrink: 0;
+            font-size: 14px;
+        }
+        .role-jungle .box-header { background-color: #2e7d32; }
+        .role-top .box-header { background-color: #c62828; }
+        .role-mid .box-header { background-color: #1565c0; }
+        .role-bottom .box-header { background-color: #f9a825; color: #000; }
+        .role-support .box-header { background-color: #6a1b9a; }
+
+
+        /* --- 2. 팀 구성 영역 --- */
+        .team-area { 
+            flex: 1; 
+            display: flex; 
+            flex-direction: column; 
+            min-height: 0; 
+            padding-bottom: 5px;
+        }
+        
+        .team-area .row-container { 
+            flex: 1; 
+            align-items: stretch;
+        }
+
+        .team-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            border-radius: 8px;
+            background-color: transparent; 
+            overflow: hidden;
+        }
+
+        .team-wrapper .box-header { 
+            background-color: #111; 
+            border: 1px solid #444;
+            border-bottom: 3px solid #fff; 
+            font-size: 18px;
+            padding: 10px;
+            margin-bottom: 5px;
+            border-radius: 8px;
+        }
+
+        .team-slots-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .slot {
+            flex: 1; 
+            background-color: #252525;
+            border: 1px solid #444;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+            position: relative;
+            overflow: hidden;
+            margin: 0;
+        }
+
+        .slot.drag-over {
+            background-color: #444;
+            border: 2px dashed #fff;
+        }
+
+        .v-arrow-spacer {
+            text-align: center;
+            color: #666;
+            font-size: 16px;
+            font-weight: bold;
+            height: 20px; 
+            line-height: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- 가로 화살표 기둥 --- */
+        .arrow-column {
+            width: 30px;
+            display: flex;
+            flex-direction: column;
+            padding-top: 45px; 
+            padding-bottom: 0;
+        }
+
+        .h-arrow-item {
+            flex: 1; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: bold;
+        }
+        
+        .h-arrow-spacer { height: 20px; }
+        .arr-right { color: #00e676; }
+        .arr-left { color: #ff9100; }
+
+        /* --- 선수 카드 --- */
+        .player-card {
+            background-color: #eceff1;
+            color: #000;
+            border-radius: 4px;
+            cursor: grab;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+            padding: 0 10px;
+            box-sizing: border-box;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+
+        .pool-area .player-card {
+            width: 100%;
+            height: 35px;
+            margin-bottom: 5px;
+        }
+
+        .slot .player-card {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            border-radius: 0;
+            box-shadow: none;
+            border: none;
+        }
+
+        .player-card.captain { background-color: #a5d6a7; border: 1px solid #2e7d32; }
+        .slot .player-card.captain { border: none; background-color: #a5d6a7; }
+
+        .pos-badge {
+            font-size: 10px;
+            padding: 2px 5px;
+            border-radius: 4px;
+            color: #fff;
+            background-color: #555;
+        }
+
+        /* --- 완료 버튼 --- */
+        .control-area {
+            flex: 0 0 auto;
+            padding: 5px;
+            text-align: center;
+        }
+        .btn-complete {
+            background-color: #00e676;
+            color: #000;
+            font-size: 15px;
+            font-weight: bold;
+            padding: 8px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .btn-complete:hover { background-color: #00c853; }
+
+        /* --- 결과창 (폰트 크기 증가) --- */
+        .result-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+        .result-box {
+            width: 95%;
+            max-width: 1400px; /* 박스 더 넓게 */
+            max-height: 95vh;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            color: #fff;
+        }
+        
+        .result-title {
+            text-align: center;
+            font-size: 32px; /* 제목 크기 증가 */
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #00e676;
+        }
+
+        .result-grid {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .result-col {
+            flex: 1;
+            background-color: #2a2a2a;
+            border: 1px solid #444;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .result-header {
+            background-color: #111;
+            color: #fff;
+            padding: 15px;
+            text-align: center;
+            font-size: 24px; /* 팀 이름 크기 증가 */
+            font-weight: bold;
+            border-bottom: 2px solid #fff;
+        }
+
+        .result-row {
+            flex: 1;
+            padding: 15px 10px;
+            border-bottom: 1px solid #444;
+            display: flex;
+            align-items: center;
+            font-size: 20px; /* 선수 이름 크기 증가 */
+        }
+        .result-row:last-child { border-bottom: none; }
+        
+        .result-badge {
+            width: 60px; /* 뱃지 너비 증가 */
+            text-align: center;
+            padding: 5px 0;
+            border-radius: 6px;
+            font-size: 14px; /* 뱃지 폰트 증가 */
+            font-weight: bold;
+            margin-right: 15px;
+            color: #fff;
+        }
+
+        .btn-close { margin-top: 20px; padding: 10px 30px; cursor: pointer; background: #fff; color: #000; border:none; font-weight:bold; border-radius:5px; font-size: 16px;}
+
+    </style>
+</head>
+<body>
+
+    <h1>🏆 치지직컵 모의 드래프트</h1>
+
+    <div class="main-container">
+        
+        <div class="pool-area" id="main-pool-area" ondrop="dropToPool(event)" ondragover="allowDrop(event)">
+            <div class="row-container">
+                <div class="column-box role-jungle"><div class="box-header">JG (팀장)</div><div class="drop-zone" id="pool-jg"></div></div>
+                <div class="column-box role-top"><div class="box-header">TOP</div><div class="drop-zone" id="pool-top"></div></div>
+                <div class="column-box role-mid"><div class="box-header">MID</div><div class="drop-zone" id="pool-mid"></div></div>
+                <div class="column-box role-bottom"><div class="box-header">BOT</div><div class="drop-zone" id="pool-bot"></div></div>
+                <div class="column-box role-support"><div class="box-header">SUP</div><div class="drop-zone" id="pool-sup"></div></div>
+            </div>
+        </div>
+
+        <div class="team-area">
+            <div class="row-container" id="team-grid">
+                </div>
+        </div>
+
+        <div class="control-area">
+            <button class="btn-complete" onclick="showResult()">✅ 드래프트 완료</button>
+        </div>
+    </div>
+
+    <div class="result-overlay" id="resultModal">
+        <div class="result-box">
+            <div class="result-title">📢 모의 드래프트 결과</div>
+            <div class="result-grid" id="resultGrid">
+                </div>
+            <div style="text-align:center;">
+                <button class="btn-close" onclick="closeResult()">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 데이터 설정 ---
+        const players = [
+            { id: 'p1', name: '갱맘', role: 'JG', isCaptain: true }, { id: 'p2', name: '뱅', role: 'JG', isCaptain: true },
+            { id: 'p3', name: '소우릎', role: 'JG', isCaptain: true }, { id: 'p4', name: '울프', role: 'JG', isCaptain: true },
+            { id: 'p5', name: '큐베', role: 'JG', isCaptain: true },
+            { id: 'p6', name: '김뿡', role: 'TOP' }, { id: 'p7', name: '룩삼', role: 'TOP' },
+            { id: 'p8', name: '얍얍', role: 'TOP' }, { id: 'p9', name: '운타라', role: 'TOP' },
+            { id: 'p10', name: '한동숙', role: 'TOP' },
+            { id: 'p11', name: '랄로', role: 'MID' }, { id: 'p12', name: '앰비션', role: 'MID' },
+            { id: 'p13', name: '인섹', role: 'MID' }, { id: 'p14', name: '트롤야', role: 'MID' },
+            { id: 'p15', name: '피닉스박', role: 'MID' },
+            { id: 'p16', name: '괴물쥐', role: 'BOT' }, { id: 'p17', name: '따효니', role: 'BOT' },
+            { id: 'p18', name: '러너', role: 'BOT' }, { id: 'p19', name: '명예훈장', role: 'BOT' },
+            { id: 'p20', name: '삼식', role: 'BOT' },
+            { id: 'p21', name: '던', role: 'SUP' }, { id: 'p22', name: '소풍왔니', role: 'SUP' },
+            { id: 'p23', name: '순당무', role: 'SUP' }, { id: 'p24', name: '인간젤리', role: 'SUP' },
+            { id: 'p25', name: '푸린', role: 'SUP' }
+        ];
+
+        const roles = { JG: 'pool-jg', TOP: 'pool-top', MID: 'pool-mid', BOT: 'pool-bot', SUP: 'pool-sup' };
+        const roleColors = { JG: '#2e7d32', TOP: '#c62828', MID: '#1565c0', BOT: '#f9a825', SUP: '#6a1b9a' };
+        const roleOrder = { 'TOP': 1, 'JG': 2, 'MID': 3, 'BOT': 4, 'SUP': 5 }; 
+
+        window.onload = function() {
+            initPool();
+            initTeams();
+        };
+
+        function initPool() {
+            players.forEach(p => {
+                createPlayerCard(p, document.getElementById(roles[p.role]));
+            });
+        }
+
+        function createPlayerCard(p, parent) {
+            const div = document.createElement('div');
+            div.className = `player-card ${p.isCaptain ? 'captain' : ''}`;
+            div.id = p.id;
+            div.draggable = true;
+            div.dataset.role = p.role;
+            div.dataset.name = p.name;
+            div.innerHTML = `${p.name} <span class="pos-badge" style="background:${roleColors[p.role]}">${p.role}</span>`;
+            div.addEventListener('dragstart', drag);
+            parent.appendChild(div);
+        }
+
+        function initTeams() {
+            const grid = document.getElementById('team-grid');
+            
+            for (let i = 0; i < 5; i++) {
+                const teamWrapper = document.createElement('div');
+                teamWrapper.className = 'team-wrapper';
+                teamWrapper.id = `team-wrapper-${i}`;
+                
+                const header = document.createElement('div');
+                header.className = 'box-header';
+                header.innerText = `${i + 1}팀`;
+                teamWrapper.appendChild(header);
+
+                const slotsContainer = document.createElement('div');
+                slotsContainer.className = 'team-slots-container';
+                teamWrapper.appendChild(slotsContainer);
+
+                for (let s = 0; s < 5; s++) {
+                    const slot = document.createElement('div');
+                    slot.className = 'slot drop-zone';
+                    slot.dataset.teamId = i;
+                    slot.ondrop = drop; 
+                    slot.ondragover = allowDrop;
+                    slot.addEventListener('dragleave', dragLeave);
+                    slotsContainer.appendChild(slot);
+
+                    // 세로 화살표 (한 칸 내려감 반영)
+                    if (s < 4) {
+                        const spacer = document.createElement('div');
+                        spacer.className = 'v-arrow-spacer';
+                        
+                        // s=1 (Top 끝) -> 5팀 ↓
+                        if (i === 4 && (s === 1 || s === 3)) {
+                            spacer.innerText = '↓';
+                        }
+                        // s=2 (Mid 끝) -> 1팀 ↓
+                        else if (i === 0 && s === 2) {
+                            spacer.innerText = '↓';
+                        }
+                        else {
+                            spacer.innerText = ''; 
+                        }
+                        slotsContainer.appendChild(spacer);
+                    }
+                }
+                grid.appendChild(teamWrapper);
+
+                // 가로 화살표
+                if (i < 4) {
+                    const arrowCol = document.createElement('div');
+                    arrowCol.className = 'arrow-column';
+                    
+                    const directions = ['', '➡', '⬅', '➡', '⬅'];
+                    const styles = ['', 'arr-right', 'arr-left', 'arr-right', 'arr-left'];
+                    
+                    for(let r=0; r<5; r++) {
+                        const item = document.createElement('div');
+                        item.className = `h-arrow-item ${styles[r]}`;
+                        item.innerText = directions[r];
+                        arrowCol.appendChild(item);
+                        if(r < 4) {
+                            const spacer = document.createElement('div');
+                            spacer.className = 'h-arrow-spacer';
+                            arrowCol.appendChild(spacer);
+                        }
+                    }
+                    grid.appendChild(arrowCol);
+                }
+            }
+        }
+
+        // --- 드래그 앤 드롭 ---
+
+        function drag(ev) {
+            ev.dataTransfer.setData("text", ev.target.id);
+        }
+
+        function allowDrop(ev) {
+            ev.preventDefault();
+            let target = ev.target.closest('.slot') || ev.target.closest('.pool-area');
+            if (target && target.classList.contains('slot')) {
+                target.classList.add('drag-over');
+            }
+            if (target && target.classList.contains('pool-area')) {
+                target.classList.add('drag-over');
+            }
+        }
+
+        function dragLeave(ev) {
+            let target = ev.target.closest('.slot') || ev.target.closest('.pool-area');
+            if (target) target.classList.remove('drag-over');
+        }
+
+        function dropToPool(ev) {
+            ev.preventDefault();
+            document.getElementById('main-pool-area').classList.remove('drag-over');
+            
+            const data = ev.dataTransfer.getData("text");
+            const draggedElement = document.getElementById(data);
+            if (!draggedElement) return;
+
+            const returnPool = document.getElementById(roles[draggedElement.dataset.role]);
+            returnPool.appendChild(draggedElement);
+        }
+
+        function drop(ev) {
+            ev.preventDefault();
+            ev.stopPropagation(); 
+
+            const data = ev.dataTransfer.getData("text");
+            const draggedElement = document.getElementById(data);
+            let targetSlot = ev.target.closest('.slot');
+            
+            document.querySelectorAll('.slot').forEach(s => s.classList.remove('drag-over'));
+
+            if (targetSlot) {
+                const currentTeamId = targetSlot.dataset.teamId;
+                const newRole = draggedElement.dataset.role;
+                
+                const teamSlots = document.querySelectorAll(`.slot[data-team-id="${currentTeamId}"]`);
+                let isDuplicate = false;
+                teamSlots.forEach(slot => {
+                    if (slot.contains(draggedElement) || slot === targetSlot) return;
+                    if (slot.children.length > 0) {
+                        const p = slot.querySelector('.player-card');
+                        if (p && p.dataset.role === newRole) isDuplicate = true;
+                    }
+                });
+
+                if (isDuplicate) return; 
+
+                if (targetSlot.children.length > 0) {
+                    const existingPlayer = targetSlot.querySelector('.player-card');
+                    const sourceSlot = draggedElement.parentElement;
+
+                    if (sourceSlot.classList.contains('drop-zone') && !sourceSlot.classList.contains('slot')) {
+                         const returnPool = document.getElementById(roles[existingPlayer.dataset.role]);
+                         returnPool.appendChild(existingPlayer);
+                         targetSlot.appendChild(draggedElement);
+                    } else {
+                        sourceSlot.appendChild(existingPlayer);
+                        targetSlot.appendChild(draggedElement);
+                    }
+                } else {
+                    targetSlot.appendChild(draggedElement);
+                }
+            }
+        }
+
+        // --- 결과 보기 ---
+        function showResult() {
+            const modal = document.getElementById('resultModal');
+            const grid = document.getElementById('resultGrid');
+            grid.innerHTML = ''; 
+
+            const displayOrder = ['TOP', 'JG', 'MID', 'BOT', 'SUP'];
+            
+            for(let i=0; i<5; i++) {
+                const teamSlots = document.querySelectorAll(`.slot[data-team-id="${i}"]`);
+                let teamData = {};
+                
+                teamSlots.forEach(slot => {
+                    const card = slot.querySelector('.player-card');
+                    if(card) {
+                        teamData[card.dataset.role] = card.dataset.name;
+                    }
+                });
+
+                let colHtml = `<div class="result-col"><div class="result-header">${i+1}팀</div>`;
+                
+                displayOrder.forEach(role => {
+                    const playerName = teamData[role] || '<span style="color:#555">-</span>';
+                    colHtml += `
+                        <div class="result-row">
+                            <div class="result-badge" style="background:${roleColors[role]}">${role}</div>
+                            <div>${playerName}</div>
+                        </div>
+                    `;
+                });
+                colHtml += `</div>`;
+                
+                grid.innerHTML += colHtml;
+            }
+            
+            modal.style.display = 'flex';
+        }
+
+        function closeResult() {
+            document.getElementById('resultModal').style.display = 'none';
+        }
+
+    </script>
+</body>
+</html>
